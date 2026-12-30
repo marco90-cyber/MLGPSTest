@@ -50,9 +50,9 @@ class ScreensTest(private val mode: String) {
         LogScreen(RecState(files = f), setOf(LogFormat.GPX), {}, {}, {}, {})
     }
     @Test fun registra() = shot("registra") { LogScreen(RecState(true, 0, 124, 3400), setOf(LogFormat.GPX), {}, {}, {}, {}) }
-    @Test @Config(sdk = [34], qualifiers = "w320dp-h1050dp-xhdpi", fontScale = 1.3f)
+    @Test @Config(sdk = [34], qualifiers = "it-w360dp-h1050dp-xhdpi", fontScale = 1.3f)
     fun stretto() = shot("stretto") { StatusScreen(full, AppSettings(ctx)) }
-    @Test @Config(sdk = [34], qualifiers = "w320dp-h1050dp-xhdpi", fontScale = 1.3f)
+    @Test @Config(sdk = [34], qualifiers = "it-w360dp-h1050dp-xhdpi", fontScale = 1.3f)
     fun satstretto() = shot("satstretto") { SatellitesScreen(full) }
     @Test fun logica() {
         java.util.Locale.setDefault(java.util.Locale.ITALY)

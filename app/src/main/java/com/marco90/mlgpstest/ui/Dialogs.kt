@@ -1,5 +1,6 @@
 package com.marco90.mlgpstest.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.marco.mltheme.MLChoiceRow
 import com.marco.mltheme.MLGroup
 import com.marco.mltheme.MLNavRow
@@ -32,33 +31,29 @@ import com.marco90.mlgpstest.data.SpeedUnit
 
 /** Impostazioni a tutto schermo nello stile di MLauncher (MLTheme). */
 @Composable
-fun SettingsDialog(settings: AppSettings, onDismiss: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        MLSettingsScaffold("Impostazioni", onBack = onDismiss) {
-            MLThemeSettingsGroup()
-            MLGroup("Misure") {
-                MLChoiceRow("Unità di velocità", SpeedUnit.entries.map { it.name to it.label }, settings.speedUnit.name) {
-                    settings.updateSpeedUnit(SpeedUnit.valueOf(it))
-                }
-                MLChoiceRow("Formato coordinate", CoordFormat.entries.map { it.name to it.label }, settings.coordFormat.name) {
-                    settings.updateCoordFormat(CoordFormat.valueOf(it))
-                }
+    BackHandler(onBack = onBack)
+    MLSettingsScaffold("Impostazioni", onBack = onBack) {
+        MLThemeSettingsGroup()
+        MLGroup("Misure") {
+            MLChoiceRow("Unità di velocità", SpeedUnit.entries.map { it.name to it.label }, settings.speedUnit.name) {
+                settings.updateSpeedUnit(SpeedUnit.valueOf(it))
             }
-            MLGroup("Schermo") {
-                MLSwitchRow("Schermo sempre acceso", "Non si spegne mentre l'app è aperta", settings.keepScreenOn) {
-                    settings.updateKeepScreenOn(it)
-                }
+            MLChoiceRow("Formato coordinate", CoordFormat.entries.map { it.name to it.label }, settings.coordFormat.name) {
+                settings.updateCoordFormat(CoordFormat.valueOf(it))
             }
-            MLGroup("Aggiornamenti") {
-                MLNavRow(
-                    "Cerca aggiornamenti", "Versione installata: ${AppUpdate.installedName(ctx)}",
-                    icon = Icons.Filled.Refresh,
-                ) { AppUpdate.open(ctx) }
+        }
+        MLGroup("Schermo") {
+            MLSwitchRow("Schermo sempre acceso", "Non si spegne mentre l'app è aperta", settings.keepScreenOn) {
+                settings.updateKeepScreenOn(it)
             }
+        }
+        MLGroup("Aggiornamenti") {
+            MLNavRow(
+                "Cerca aggiornamenti", "Versione installata: ${AppUpdate.installedName(ctx)}",
+                icon = Icons.Filled.Refresh,
+            ) { AppUpdate.open(ctx) }
         }
     }
 }

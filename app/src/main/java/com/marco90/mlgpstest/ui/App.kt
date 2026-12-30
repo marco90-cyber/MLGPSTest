@@ -7,7 +7,12 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,7 +105,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             view.keepScreenOn = keepOn
             onDispose { view.keepScreenOn = false }
         }
-        AppContent(vm)
+        Box { AppContent(vm) }
         AppUpdateHost()
     }
 }
@@ -191,7 +196,6 @@ private fun AppContent(vm: MainViewModel) {
 
     val close = { panel = null }
     when (panel) {
-        Panel.SETTINGS -> SettingsDialog(vm.settings, close)
         Panel.HELP -> HelpDialog(close)
         Panel.AGPS -> AgpsDialog(close) { clear, update ->
             close()
@@ -204,7 +208,14 @@ private fun AppContent(vm: MainViewModel) {
                 },
             )
         }
-        null -> Unit
+        else -> Unit
+    }
+    AnimatedVisibility(
+        visible = panel == Panel.SETTINGS,
+        enter = slideInHorizontally { it / 4 } + fadeIn(),
+        exit = slideOutHorizontally { it / 4 } + fadeOut(),
+    ) {
+        SettingsScreen(vm.settings, close)
     }
 }
 

@@ -18,10 +18,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,9 +30,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.marco.mltheme.MLDivider
 import com.marco90.mlgpstest.data.Constellations
 import com.marco90.mlgpstest.data.GnssSat
@@ -59,7 +62,7 @@ fun SatellitesScreen(state: GnssState) {
         item {
             SectionCard(
                 "Satelliti in uso",
-                subtitle = "${state.inUse} su ${state.inView} in vista",
+                subtitle = "${state.inUse} su ${state.inView} in vista · per ${sortBy.label.lowercase()}",
                 trailing = { SortMenu(sortBy) { sortBy = it } },
             ) {
                 if (groups.isNotEmpty()) {
@@ -100,9 +103,8 @@ fun SatellitesScreen(state: GnssState) {
 private fun SortMenu(current: SortBy, onSelect: (SortBy) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) {
+        IconButton(onClick = { open = true }) {
             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Ordina per")
-            Text(current.label, Modifier.padding(start = 8.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (o in SortBy.entries) {
@@ -119,16 +121,17 @@ private fun SortMenu(current: SortBy, onSelect: (SortBy) -> Unit) {
     }
 }
 
-private val ColSat = 108.dp
-private val ColAngle = 48.dp
+/** Colonne di elevazione e azimut: seguono la dimensione dei caratteri scelta nel telefono. */
+@Composable
+private fun angleWidth(): Dp = with(LocalDensity.current) { 36.sp.toDp() }
 
 @Composable
 private fun TableHeader() {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HeaderText("Satellite", Modifier.width(ColSat))
+        HeaderText("Satellite", Modifier.weight(1.5f))
         HeaderText("Segnale", Modifier.weight(1f))
-        HeaderText("Elev.", Modifier.width(ColAngle), TextAlign.End)
-        HeaderText("Azim.", Modifier.width(ColAngle), TextAlign.End)
+        HeaderText("Elev.", Modifier.width(angleWidth()), TextAlign.End)
+        HeaderText("Azim.", Modifier.width(angleWidth()), TextAlign.End)
     }
 }
 
@@ -151,12 +154,11 @@ private fun SatRow(s: GnssSat) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.width(ColSat)) {
+        Column(Modifier.weight(1.5f)) {
             Text(
                 "${Constellations.name(s.constellation)} ${s.svid}",
                 style = MaterialTheme.typography.bodyLarge.tabular(),
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
             )
             Text(
                 listOfNotNull(
@@ -180,7 +182,7 @@ private fun SatRow(s: GnssSat) {
                 )
             }
         }
-        Text("${s.elevation.toInt()}°", Modifier.width(ColAngle), style = numbers, textAlign = TextAlign.End)
-        Text("${s.azimuth.toInt()}°", Modifier.width(ColAngle), style = numbers, textAlign = TextAlign.End)
+        Text("${s.elevation.toInt()}°", Modifier.width(angleWidth()), style = numbers, textAlign = TextAlign.End)
+        Text("${s.azimuth.toInt()}°", Modifier.width(angleWidth()), style = numbers, textAlign = TextAlign.End)
     }
 }
