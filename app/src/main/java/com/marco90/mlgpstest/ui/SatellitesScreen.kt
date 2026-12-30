@@ -123,7 +123,7 @@ private fun SortMenu(current: SortBy, onSelect: (SortBy) -> Unit) {
 
 /** Colonne di elevazione e azimut: seguono la dimensione dei caratteri scelta nel telefono. */
 @Composable
-private fun angleWidth(): Dp = with(LocalDensity.current) { 36.sp.toDp() }
+private fun angleWidth(): Dp = with(LocalDensity.current) { 44.sp.toDp() }
 
 @Composable
 private fun TableHeader() {
