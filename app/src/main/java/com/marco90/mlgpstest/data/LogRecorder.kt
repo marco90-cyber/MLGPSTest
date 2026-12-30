@@ -2,6 +2,7 @@ package com.marco90.mlgpstest.data
 
 import android.content.Context
 import android.location.Location
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,8 @@ enum class LogFormat(val label: String, val extension: String, val mime: String)
 
 data class RecState(
     val recording: Boolean = false,
+    /** Inizio della registrazione (SystemClock.elapsedRealtime). */
+    val startedAt: Long = 0L,
     val points: Int = 0,
     val sampleRows: Int = 0,
     val files: List<File> = emptyList(),
@@ -34,7 +37,7 @@ data class RecState(
  */
 class LogRecorder(context: Context) {
 
-    val dir: File = (context.getExternalFilesDir("logs") ?: File(context.filesDir, "logs")).also { it.mkdirs() }
+    private val dir: File = (context.getExternalFilesDir("logs") ?: File(context.filesDir, "logs")).also { it.mkdirs() }
 
     private val _state = MutableStateFlow(RecState(files = listLogFiles()))
     val state: StateFlow<RecState> = _state.asStateFlow()
@@ -51,7 +54,7 @@ class LogRecorder(context: Context) {
     private fun listLogFiles(): List<File> =
         dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
 
-    fun refresh() {
+    private fun refresh() {
         _state.update { it.copy(files = listLogFiles()) }
     }
 
@@ -78,7 +81,7 @@ class LogRecorder(context: Context) {
                     it.flush()
                 }
             }
-            _state.value = RecState(recording = true, files = listLogFiles())
+            _state.value = RecState(recording = true, startedAt = SystemClock.elapsedRealtime(), files = listLogFiles())
         } catch (e: Exception) {
             closeAll()
             refresh()

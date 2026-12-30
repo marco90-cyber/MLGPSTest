@@ -1,11 +1,10 @@
 package com.marco90.mlgpstest.data
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.StateFlow
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -13,66 +12,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo = GnssRepository(app)
     val recorder = LogRecorder(app)
 
-    val gnss: StateFlow<GnssState> = repo.state
-    val rec: StateFlow<RecState> = recorder.state
-
-    val updater = Updater(app)
-    private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
-    val update: StateFlow<UpdateState> = _update
-
-    fun checkUpdates() {
-        if (_update.value is UpdateState.Checking || _update.value is UpdateState.Downloading) return
-        _update.value = UpdateState.Checking
-        viewModelScope.launch { _update.value = updater.check() }
-    }
-
-    fun downloadUpdate() {
-        val a = _update.value as? UpdateState.Available ?: return
-        _update.value = UpdateState.Downloading(0f)
-        viewModelScope.launch {
-            _update.value = updater.download(a) { _update.value = UpdateState.Downloading(it) }
-        }
-    }
-
-    fun installUpdate() {
-        updater.install()
-    }
-
     /** Formati scelti per la registrazione. */
-    var formats: Set<LogFormat> = setOf(LogFormat.GPX)
+    var formats by mutableStateOf(setOf(LogFormat.GPX))
+        private set
 
     init {
-        repo.onLocation = { recorder.onLocation(it) }
-        repo.onNmea = { recorder.onNmea(it) }
-        repo.onSatellites = { recorder.onSatellites(it) }
+        repo.onLocation = recorder::onLocation
+        repo.onNmea = recorder::onNmea
+        repo.onSatellites = recorder::onSatellites
     }
 
     fun start() = repo.start()
 
     fun stop() {
-        // Durante la registrazione i sensori restano attivi.
+        // Durante la registrazione il GNSS resta attivo.
         if (!recorder.state.value.recording) repo.stop()
     }
 
-    fun startRecording(formats: Set<LogFormat>) {
-        this.formats = formats
-        recorder.start(formats)
+    fun toggleFormat(f: LogFormat) {
+        formats = if (f in formats) formats - f else formats + f
     }
 
-    fun stopRecording() = recorder.stop()
-
-    /** A-GPS: cancella i dati ausiliari memorizzati. */
-    fun agpsClear(): Boolean {
-        val ok = repo.sendExtra("delete_aiding_data")
-        repo.resetTtff()
+    /**
+     * Comandi A-GPS: [clear] cancella i dati ausiliari memorizzati, [update] riscarica tempo e dati XTRA.
+     * Restituisce true se il telefono ne ha accettato almeno uno.
+     */
+    fun agps(clear: Boolean, update: Boolean): Boolean {
+        var ok = false
+        if (clear) {
+            ok = repo.sendExtra("delete_aiding_data")
+            repo.resetTtff()
+        }
+        if (update) {
+            val time = repo.sendExtra("force_time_injection")
+            val xtra = repo.sendExtra("force_xtra_injection")
+            ok = ok || time || xtra
+        }
         return ok
-    }
-
-    /** A-GPS: forza il download di tempo e dati XTRA/efemeridi. */
-    fun agpsUpdate(): Boolean {
-        val t = repo.sendExtra("force_time_injection")
-        val x = repo.sendExtra("force_xtra_injection")
-        return t || x
     }
 
     override fun onCleared() {

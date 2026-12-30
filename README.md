@@ -5,15 +5,14 @@ Kotlin + Jetpack Compose.
 
 ## Funzioni
 
-- **Stato**: stato GNSS (fix / nessun fix), precisione, satelliti in vista e in uso,
-  grafico C/N0 per satellite, SNR medio, riquadri rapidi (cielo, posizione, bussola, velocità, tempo al primo fix)
-- **Satelliti**: coordinate, altitudine (ellissoide e s.l.m.), velocità, DOP, ora, TTPL, precisione,
-  e tabella con ID, costellazione, banda (L1/E1/B1I...), C/N0, dati A/E/U, elevazione e azimut. Ordina e filtra per costellazione
-- **Cielo**: skyplot con forma per costellazione (GPS, GLONASS, Galileo, BeiDou, QZSS, NavIC, SBAS) e colore per intensità
-- **Bussola**: nord vero / magnetico, declinazione e velocità (km/h, m/s, mph, nodi)
-- **Log**: registrazione in GPX, NMEA e CSV (satelliti), con condivisione
-- **A-GPS**: cancella / aggiorna i dati ausiliari (menu ⋮)
-- Impostazioni: tema, colori dinamici, unità, formato coordinate, schermo sempre acceso
+- **Stato**: fix, precisione, satelliti in uso e in vista, grafico del segnale (C/N0) con media,
+  posizione completa (coordinate, altitudini, velocità, direzione, DOP, ora GPS)
+- **Satelliti**: tabella dei satelliti in uso con banda (L1/E1/B1I...), segnale, almanacco/efemeridi, elevazione e azimut;
+  si ordina e si filtra per costellazione
+- **Cielo**: mappa dei satelliti che ruota con la bussola del telefono, forma per costellazione e colore per segnale
+- **Registro**: registrazione in GPX, NMEA e CSV (satelliti), con condivisione
+- **Dati A-GPS**: cancella / aggiorna i dati ausiliari (menu ⋮)
+- **Impostazioni**: tema e colori ([MLTheme](https://github.com/marco90-cyber/MLTheme)), unità, formato coordinate, schermo sempre acceso
 
 ## Build
 
@@ -26,4 +25,4 @@ Con Android Studio: apri la cartella e premi Run (serve JDK 17).
 
 ## Aggiornamenti
 
-Dalle impostazioni dell app: *Aggiornamenti → Cerca aggiornamenti*. Scarica l ultima Release di GitHub e la installa.
+Dalle impostazioni dell'app: *Aggiornamenti → Cerca aggiornamenti*. Scarica l'ultima Release di GitHub e la installa.

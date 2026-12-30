@@ -4,8 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
+import com.marco.mltheme.MLThemeSettings
 
 enum class SpeedUnit(val label: String, val factor: Double) {
     KMH("km/h", 3.6),
@@ -14,35 +13,37 @@ enum class SpeedUnit(val label: String, val factor: Double) {
     KN("nodi", 1.943844),
 }
 
-enum class CoordFormat { DECIMAL, DMS }
+enum class CoordFormat(val label: String) {
+    DECIMAL("Gradi decimali"),
+    DMS("Gradi° min′ sec″"),
+}
 
+/** Impostazioni dell'app. Tema, colori e interruttori stanno in [MLThemeSettings]. */
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    private fun <T : Enum<T>> read(key: String, values: Array<T>, def: T): T {
-        val name = prefs.getString(key, null) ?: return def
-        return values.firstOrNull { it.name == name } ?: def
-    }
-
-    var themeMode by mutableStateOf(read("theme", ThemeMode.values(), ThemeMode.SYSTEM))
+    var speedUnit by mutableStateOf(read("speed_unit", SpeedUnit.KMH))
         private set
-    var dynamicColors by mutableStateOf(prefs.getBoolean("dynamic", true))
-        private set
-    var speedUnit by mutableStateOf(read("speed_unit", SpeedUnit.values(), SpeedUnit.KMH))
-        private set
-    var coordFormat by mutableStateOf(read("coord_format", CoordFormat.values(), CoordFormat.DECIMAL))
+    var coordFormat by mutableStateOf(read("coord_format", CoordFormat.DECIMAL))
         private set
     var keepScreenOn by mutableStateOf(prefs.getBoolean("keep_screen_on", false))
         private set
 
-    fun updateTheme(v: ThemeMode) {
-        themeMode = v
-        prefs.edit().putString("theme", v.name).apply()
+    init {
+        // Fino alla 1.0.9 il tema era salvato qui: si porta una volta sola in MLTheme.
+        prefs.getString("theme", null)?.let { old ->
+            MLThemeSettings.get(context).theme = when (old) {
+                "LIGHT" -> "light"
+                "DARK" -> "dark"
+                else -> "auto"
+            }
+            prefs.edit().remove("theme").remove("dynamic").apply()
+        }
     }
 
-    fun updateDynamicColors(v: Boolean) {
-        dynamicColors = v
-        prefs.edit().putBoolean("dynamic", v).apply()
+    private inline fun <reified T : Enum<T>> read(key: String, default: T): T {
+        val name = prefs.getString(key, null)
+        return enumValues<T>().firstOrNull { it.name == name } ?: default
     }
 
     fun updateSpeedUnit(v: SpeedUnit) {

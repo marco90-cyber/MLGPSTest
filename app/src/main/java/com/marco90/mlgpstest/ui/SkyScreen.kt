@@ -2,91 +2,78 @@ package com.marco90.mlgpstest.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.marco90.mlgpstest.data.Constellations
 import com.marco90.mlgpstest.data.GnssState
 
+/** Il cielo; [magnetic] è la direzione del telefono letta dalla bussola. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SkyScreen(state: GnssState, heading: Float?) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PanelBg, contentColor = PanelText),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("In vista", style = MaterialTheme.typography.titleMedium)
-                        Text("${state.inView}", fontSize = 32.sp, fontWeight = FontWeight.Light)
+fun SkyScreen(state: GnssState, magnetic: State<Float?> = rememberMagneticHeading()) {
+    // la declinazione cambia pochissimo: basta ricalcolarla quando ci si sposta di circa 10 km
+    val declination = remember(state.fix?.lat?.times(10)?.toInt(), state.fix?.lon?.times(10)?.toInt()) {
+        declination(state.fix)
+    }
+    val headingText by remember(declination) {
+        derivedStateOf { magnetic.value?.let { fmtHeading(it + declination) } }
+    }
+
+    ScreenList {
+        item {
+            SectionCard(
+                "Cielo",
+                subtitle = if (headingText != null) "La freccia è dove punti il telefono" else "Nord in alto: bussola non disponibile",
+                trailing = {
+                    headingText?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.headlineSmall.tabular(),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("In uso", style = MaterialTheme.typography.titleMedium)
-                        Text("${state.inUse}", fontSize = 32.sp, fontWeight = FontWeight.Light)
-                    }
+                },
+            ) {
+                SkyPlot(state.satellites, Modifier.fillMaxWidth().aspectRatio(1f)) {
+                    magnetic.value?.plus(declination)
                 }
-                SkyPlot(state.sats, Modifier.fillMaxWidth().aspectRatio(1f).padding(top = 8.dp), detailed = true, heading = heading)
             }
         }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Legenda", style = MaterialTheme.typography.titleMedium)
+        item {
+            SectionCard("Legenda") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    val tint = MaterialTheme.colorScheme.primary
                     for (c in Constellations.order) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val tint = MaterialTheme.colorScheme.primary
-                            Canvas(Modifier.size(16.dp)) {
-                                drawSatShape(c, Offset(size.width / 2f, size.height / 2f), 6.dp.toPx(), tint)
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Text(Constellations.name(c), fontSize = 13.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Canvas(Modifier.size(16.dp)) { drawSatShape(c, center, 6.dp.toPx(), tint) }
+                            Text(Constellations.name(c), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
-                Text(
-                    "Colore = intensità del segnale: rosso < 10, arancione 10–20, giallo 20–30, " +
-                        "lime 30–50, verde > 50 dB-Hz. Cerchio bianco = usato nel calcolo della posizione. " +
-                        "Il cielo ruota con la bussola: il triangolo giallo indica dove punta il telefono.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SignalScale()
+                Note("I colori indicano il segnale in dB-Hz. Con l'alone sono i satelliti usati per la posizione. Il centro è sopra la tua testa, il bordo è l'orizzonte.")
             }
         }
     }

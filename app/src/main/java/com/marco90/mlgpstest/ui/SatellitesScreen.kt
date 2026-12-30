@@ -1,259 +1,186 @@
 package com.marco90.mlgpstest.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.marco90.mlgpstest.data.AppSettings
+import com.marco.mltheme.MLDivider
 import com.marco90.mlgpstest.data.Constellations
 import com.marco90.mlgpstest.data.GnssSat
 import com.marco90.mlgpstest.data.GnssState
 import com.marco90.mlgpstest.data.carrierLabel
 
-private enum class SortBy(val label: String) {
-    CONSTELLATION("Costellazione"),
-    ID("ID"),
-    CN0("C/N0"),
-    ELEVATION("Elevazione"),
+private enum class SortBy(val label: String, val order: Comparator<GnssSat>) {
+    CONSTELLATION("Costellazione", compareBy({ Constellations.orderIndex(it.constellation) }, { it.svid })),
+    ID("Numero", compareBy { it.svid }),
+    CN0("Segnale", compareByDescending { it.cn0 }),
+    ELEVATION("Elevazione", compareByDescending { it.elevation }),
 }
 
+/** Tabella dei satelliti usati per la posizione, filtrabile per costellazione. */
 @Composable
-fun SatellitesScreen(state: GnssState, settings: AppSettings) {
-    var sortBy by remember { mutableStateOf(SortBy.CONSTELLATION) }
-    var hidden by remember { mutableStateOf(setOf<Int>()) }
-    var sortMenu by remember { mutableStateOf(false) }
-    var filterMenu by remember { mutableStateOf(false) }
+fun SatellitesScreen(state: GnssState) {
+    var sortBy by rememberSaveable { mutableStateOf(SortBy.CONSTELLATION) }
+    var hidden by rememberSaveable { mutableStateOf(setOf<Int>()) }
 
-    val present = state.sats.map { it.constellation }.distinct().sortedBy { Constellations.orderIndex(it) }
-    val shown = state.sats
-        .filter { it.constellation !in hidden && it.used }
-        .let { list ->
-            when (sortBy) {
-                SortBy.CONSTELLATION -> list.sortedWith(
-                    compareBy<GnssSat> { Constellations.orderIndex(it.constellation) }.thenBy { it.svid },
-                )
-                SortBy.ID -> list.sortedBy { it.svid }
-                SortBy.CN0 -> list.sortedByDescending { it.cn0 }
-                SortBy.ELEVATION -> list.sortedByDescending { it.elevation }
-            }
-        }
+    val groups = state.satellites.groupBy { it.constellation }.toSortedMap(compareBy { Constellations.orderIndex(it) })
+    val shown = state.sats.filter { it.used && it.constellation !in hidden }.sortedWith(sortBy.order)
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { InfoCard(state, settings) }
-
+    ScreenList {
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                modifier = Modifier.fillMaxWidth(),
+            SectionCard(
+                "Satelliti in uso",
+                subtitle = "${state.inUse} su ${state.inView} in vista",
+                trailing = { SortMenu(sortBy) { sortBy = it } },
             ) {
-                Column(Modifier.padding(vertical = 8.dp)) {
+                if (groups.isNotEmpty()) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            "Satelliti",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp),
-                        )
-                        Box {
-                            IconButton(onClick = { sortMenu = true }) {
-                                Icon(Icons.Filled.Sort, contentDescription = "Ordina")
-                            }
-                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                for (o in SortBy.values()) {
-                                    DropdownMenuItem(
-                                        text = { Text(o.label) },
-                                        leadingIcon = { RadioButton(selected = sortBy == o, onClick = null) },
-                                        onClick = {
-                                            sortBy = o
-                                            sortMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        Box {
-                            IconButton(onClick = { filterMenu = true }) {
-                                Icon(Icons.Filled.FilterList, contentDescription = "Filtra")
-                            }
-                            DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-                                if (present.isEmpty()) {
-                                    DropdownMenuItem(text = { Text("Nessun satellite") }, onClick = { filterMenu = false })
-                                }
-                                for (c in present) {
-                                    DropdownMenuItem(
-                                        text = { Text("${Constellations.flag(c)} ${Constellations.name(c)}") },
-                                        leadingIcon = { Checkbox(checked = c !in hidden, onCheckedChange = null) },
-                                        onClick = { hidden = if (c in hidden) hidden - c else hidden + c },
-                                    )
-                                }
-                            }
+                        for ((c, list) in groups) {
+                            FilterChip(
+                                selected = c !in hidden,
+                                onClick = { hidden = if (c in hidden) hidden - c else hidden + c },
+                                label = { Text("${Constellations.name(c)} ${list.count { it.used }}/${list.size}") },
+                                leadingIcon = { Text(Constellations.flag(c)) },
+                            )
                         }
                     }
-                    Text(
-                        "Solo satelliti in uso",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    Spacer8()
-                    TableHeader()
-                    HorizontalDivider()
-                    if (shown.isEmpty()) {
-                        Text(
-                            "Nessun satellite in uso",
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
-                    }
-                    shown.forEach { SatRow(it) }
                 }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    if (state.sbasCount > 0) "Segnali SBAS disponibili: ${state.sbasCount}" else "Nessun segnale SBAS disponibile",
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    textAlign = TextAlign.Center,
-                )
+                Column {
+                    TableHeader()
+                    if (shown.isEmpty()) {
+                        Note(
+                            if (state.inUse == 0) "Nessun satellite in uso per ora" else "Tutte le costellazioni in uso sono nascoste",
+                            Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                    for (s in shown) {
+                        MLDivider()
+                        SatRow(s)
+                    }
+                }
+                Note(if (state.sbasCount > 0) "Satelliti SBAS in vista: ${state.sbasCount}" else "Nessun satellite SBAS in vista")
             }
         }
     }
 }
 
 @Composable
-private fun Spacer8() {
-    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+private fun SortMenu(current: SortBy, onSelect: (SortBy) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Ordina per")
+            Text(current.label, Modifier.padding(start = 8.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (o in SortBy.entries) {
+                DropdownMenuItem(
+                    text = { Text(o.label) },
+                    leadingIcon = { RadioButton(selected = current == o, onClick = null) },
+                    onClick = {
+                        onSelect(o)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
 }
 
-private val colWeights = floatArrayOf(0.8f, 0.9f, 1.0f, 1.1f, 1.1f, 1.1f, 1.2f)
+private val ColSat = 108.dp
+private val ColAngle = 48.dp
 
 @Composable
 private fun TableHeader() {
-    val heads = listOf("ID", "GNSS", "CF", "C/N0", "Dati", "Elev.", "Azim.")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        heads.forEachIndexed { i, h ->
-            Text(h, Modifier.weight(colWeights[i]), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HeaderText("Satellite", Modifier.width(ColSat))
+        HeaderText("Segnale", Modifier.weight(1f))
+        HeaderText("Elev.", Modifier.width(ColAngle), TextAlign.End)
+        HeaderText("Azim.", Modifier.width(ColAngle), TextAlign.End)
     }
+}
+
+@Composable
+private fun HeaderText(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
+    Text(
+        text, modifier,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = align,
+    )
 }
 
 @Composable
 private fun SatRow(s: GnssSat) {
-    val data = listOfNotNull(
-        if (s.hasAlmanac) "A" else null,
-        if (s.hasEphemeris) "E" else null,
-        if (s.used) "U" else null,
-    ).joinToString(" ")
+    val level = SignalLevel.of(s.cn0)
+    val numbers = MaterialTheme.typography.bodyMedium.tabular()
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("${s.svid}", Modifier.weight(colWeights[0]), fontSize = 14.sp, fontWeight = if (s.used) FontWeight.Bold else FontWeight.Normal)
-        Text(Constellations.flag(s.constellation), Modifier.weight(colWeights[1]), fontSize = 16.sp)
-        Text(carrierLabel(s.constellation, s.carrierHz), Modifier.weight(colWeights[2]), fontSize = 14.sp)
-        Text(if (s.cn0 > 0f) String.format("%.1f", s.cn0) else "", Modifier.weight(colWeights[3]), fontSize = 14.sp)
-        Text(data, Modifier.weight(colWeights[4]), fontSize = 14.sp)
-        Text("${s.elevation.toInt()}°", Modifier.weight(colWeights[5]), fontSize = 14.sp)
-        Text("${s.azimuth.toInt()}°", Modifier.weight(colWeights[6]), fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun InfoCard(state: GnssState, settings: AppSettings) {
-    val f = state.fix
-    val fresh = state.hasFix
-    val unit = settings.speedUnit
-    val msl = state.mslAltitude
-    val ellipsoid = if (msl != null && state.geoidSeparation != null) msl + state.geoidSeparation else f?.altitude
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InfoRow("Lat.", if (f != null) fmtCoord(f.lat, true, settings.coordFormat) else DASH)
-                InfoRow("Long.", if (f != null) fmtCoord(f.lon, false, settings.coordFormat) else DASH)
-                InfoRow("Alt.", fmtMeters(ellipsoid))
-                InfoRow("Alt. (s.l.m.)", fmtMeters(msl ?: f?.altitude))
-                InfoRow("Velocità", if (fresh) fmtSpeed(f?.speed, unit) else DASH)
-                InfoRow("Prec. vel.", if (fresh && f?.speedAcc != null) fmtSpeed(f.speedAcc, unit) else DASH)
-                InfoRow("DOP", fmtNum(state.pdop, 1))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InfoRow("Ora", fmtTime(f?.timeMs))
-                InfoRow("TTPL", fmtTtffLong(state.ttffMs))
-                InfoRow("Prec. orizz.", if (f?.accuracy != null) fmtMeters(f.accuracy.toDouble()) else DASH)
-                InfoRow("n° Sat.", "${state.inUse}/${state.withSignal}/${state.inView}")
-                InfoRow("Direzione", if (fresh && f?.bearing != null) String.format("%.0f° %s", f.bearing, cardinal(f.bearing)) else DASH)
-                InfoRow("Prec. dir.", if (fresh && f?.bearingAcc != null) String.format("%.0f°", f.bearingAcc) else DASH)
-                InfoRow(
-                    "DOP o/v",
-                    if (state.hdop != null || state.vdop != null) "${fmtNum(state.hdop, 1)} / ${fmtNum(state.vdop, 1)}" else DASH,
+        Column(Modifier.width(ColSat)) {
+            Text(
+                "${Constellations.name(s.constellation)} ${s.svid}",
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Text(
+                listOfNotNull(
+                    carrierLabel(s.constellation, s.carrierHz),
+                    "A".takeIf { s.hasAlmanac },
+                    "E".takeIf { s.hasEphemeris },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (s.cn0 > 0f) fmtNum(s.cn0) else DASH, style = numbers)
+            Box(
+                Modifier.fillMaxWidth().height(6.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth((s.cn0 / 50f).coerceIn(0f, 1f)).height(6.dp)
+                        .background(level.color, CircleShape),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(verticalAlignment = Alignment.Top) {
-        Text(
-            "$label:",
-            modifier = Modifier.weight(0.9f),
-            textAlign = TextAlign.End,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-        )
-        Text(
-            value,
-            modifier = Modifier.weight(1.1f).padding(start = 6.dp),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Text("${s.elevation.toInt()}°", Modifier.width(ColAngle), style = numbers, textAlign = TextAlign.End)
+        Text("${s.azimuth.toInt()}°", Modifier.width(ColAngle), style = numbers, textAlign = TextAlign.End)
     }
 }

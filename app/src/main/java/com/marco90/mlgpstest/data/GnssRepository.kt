@@ -75,6 +75,7 @@ class GnssRepository(private val context: Context) {
             _state.update { it.copy(providerEnabled = providerEnabled(), hasFix = false) }
         }
 
+        // Vuoto ma necessario: prima di Android 11 il sistema lo chiama e senza l'app va in crash.
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
         }
@@ -150,7 +151,12 @@ class GnssRepository(private val context: Context) {
                     hasFix = fresh && enabled,
                     providerEnabled = enabled,
                     hasPermission = hasPermission(),
+                    // senza fix o con il GPS spento i vecchi valori non valgono più
                     fixType = if (fresh) it.fixType else 0,
+                    pdop = if (fresh) it.pdop else null,
+                    hdop = if (fresh) it.hdop else null,
+                    vdop = if (fresh) it.vdop else null,
+                    sats = if (enabled) it.sats else emptyList(),
                 )
             }
             handler.postDelayed(this, 1000)
@@ -163,9 +169,7 @@ class GnssRepository(private val context: Context) {
         if (started || !hasPermission()) return
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener, Looper.getMainLooper())
-            @Suppress("DEPRECATION")
             lm.registerGnssStatusCallback(gnssCallback, handler)
-            @Suppress("DEPRECATION")
             lm.addNmeaListener(nmeaListener, handler)
             started = true
             handler.post(ticker)

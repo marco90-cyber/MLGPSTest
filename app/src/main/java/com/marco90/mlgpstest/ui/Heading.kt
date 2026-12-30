@@ -7,19 +7,19 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.marco90.mlgpstest.data.FixInfo
 
-/** Direzione magnetica del telefono in gradi (0 = nord), o null se manca il sensore. */
+/** Direzione magnetica del telefono in gradi (0 = nord), o null se manca il sensore. Il sensore è acceso solo a schermata visibile. */
 @Composable
 fun rememberMagneticHeading(): State<Float?> {
     val ctx = LocalContext.current
     val heading = remember { mutableStateOf<Float?>(null) }
-    DisposableEffect(Unit) {
+    LifecycleStartEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val rot = FloatArray(9)
@@ -47,17 +47,13 @@ fun rememberMagneticHeading(): State<Float?> {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
         if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        onDispose { sm.unregisterListener(listener) }
+        onStopOrDispose { sm.unregisterListener(listener) }
     }
     return heading
 }
 
-/** Direzione rispetto al nord vero (se c'è una posizione per calcolare la declinazione), altrimenti magnetica. */
-fun trueHeading(magnetic: Float?, fix: FixInfo?): Float? {
-    if (magnetic == null) return null
-    if (fix == null) return magnetic
-    val decl = GeomagneticField(
+/** Gradi da sommare alla direzione magnetica per avere il nord vero (0 se non c'è ancora una posizione). */
+fun declination(fix: FixInfo?): Float =
+    if (fix == null) 0f else GeomagneticField(
         fix.lat.toFloat(), fix.lon.toFloat(), (fix.altitude ?: 0.0).toFloat(), System.currentTimeMillis(),
     ).declination
-    return ((magnetic + decl) % 360f + 360f) % 360f
-}

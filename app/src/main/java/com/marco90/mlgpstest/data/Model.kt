@@ -2,7 +2,7 @@ package com.marco90.mlgpstest.data
 
 import kotlin.math.abs
 
-/** Un satellite (o meglio una coppia satellite + frequenza) riportato da GnssStatus. */
+/** Un segnale (coppia satellite + frequenza) riportato da GnssStatus. */
 data class GnssSat(
     val svid: Int,
     val constellation: Int,
@@ -42,14 +42,25 @@ data class GnssState(
     val mslAltitude: Double? = null,
     val geoidSeparation: Double? = null,
 ) {
-    val inView: Int get() = sats.size
-    val withSignal: Int get() = sats.count { it.cn0 > 0f }
-    val inUse: Int get() = sats.count { it.used }
-    val sbasCount: Int get() = sats.count { it.constellation == Constellations.SBAS }
+    /**
+     * Satelliti distinti: chi trasmette su due bande (es. L1 e L5) in [sats] compare due volte,
+     * qui una sola, con il segnale più forte.
+     */
+    val satellites: List<GnssSat> by lazy {
+        sats.groupBy { it.constellation to it.svid }.values.map { signals ->
+            signals.maxBy { it.cn0 }.copy(used = signals.any { it.used })
+        }
+    }
+    val inView: Int get() = satellites.size
+    val withSignal: Int get() = satellites.count { it.cn0 > 0f }
+    val inUse: Int get() = satellites.count { it.used }
+    val sbasCount: Int get() = satellites.count { it.constellation == Constellations.SBAS }
+
+    /** Media C/N0 dei segnali ricevuti (dB-Hz). */
     val avgSnr: Float?
         get() {
-            val v = sats.filter { it.cn0 > 0f }
-            return if (v.isEmpty()) null else v.map { it.cn0 }.average().toFloat()
+            val v = sats.filter { it.cn0 > 0f }.map { it.cn0 }
+            return if (v.isEmpty()) null else v.average().toFloat()
         }
 }
 
@@ -77,13 +88,13 @@ object Constellations {
     }
 
     fun flag(c: Int) = when (c) {
-        GPS -> "🇺🇸"      // US
-        SBAS -> "🛰️"           // satellite
-        GLONASS -> "🇷🇺"  // RU
-        QZSS -> "🇯🇵"     // JP
-        BEIDOU -> "🇨🇳"   // CN
-        GALILEO -> "🇪🇺"  // EU
-        NAVIC -> "🇮🇳"    // IN
+        GPS -> "🇺🇸"
+        SBAS -> "🛰️"
+        GLONASS -> "🇷🇺"
+        QZSS -> "🇯🇵"
+        BEIDOU -> "🇨🇳"
+        GALILEO -> "🇪🇺"
+        NAVIC -> "🇮🇳"
         else -> "?"
     }
 
