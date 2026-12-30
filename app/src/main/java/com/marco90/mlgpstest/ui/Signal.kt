@@ -101,8 +101,9 @@ fun SignalChart(sats: List<GnssSat>, modifier: Modifier = Modifier) {
             }
         }
         BoxWithConstraints(Modifier.padding(start = axis)) {
+            val chartW = maxOf(slot * sorted.size, maxWidth)
             Box(Modifier.horizontalScroll(rememberScrollState())) {
-                Canvas(Modifier.width(maxOf(slot * sorted.size, maxWidth)).height(230.dp)) {
+                Canvas(Modifier.width(chartW).height(230.dp)) {
                     val baseY = size.height - labels.toPx()
                     val chartH = baseY - topPad.toPx()
                     sorted.forEachIndexed { i, s ->
